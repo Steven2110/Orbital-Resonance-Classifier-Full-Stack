@@ -104,6 +104,8 @@ def predict_from_images(text_file_path):
         print(f"Φ3 prediction: {predictions['phi3']}")
         print(f"Φ4 prediction: {predictions['phi4']}")
         print(f"Φ5 prediction: {predictions['phi5']}")
+
+        print("Finished predictions", text_file_path)
         
     except Exception as e:
         print(f"Error in prediction: {e}")

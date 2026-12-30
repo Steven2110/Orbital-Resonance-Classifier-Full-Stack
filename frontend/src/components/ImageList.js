@@ -70,7 +70,7 @@ const ImageList = ({ images, onImagesUpdate, onPredictionComplete }) => {
               <div className="image-preview">
                 {image.image ? (
                   <img 
-                    src={`http://localhost:8000${image.image}`} 
+                    src={`http://localhost:5000${image.image}`} 
                     alt={`Generated ${image.id}`}
                     onError={(e) => {
                       e.target.style.display = 'none';

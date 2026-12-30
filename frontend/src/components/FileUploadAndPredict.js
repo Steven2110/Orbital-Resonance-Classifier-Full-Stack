@@ -19,8 +19,8 @@ const FileUploadAndPredict = ({ language = 'EN' }) => {
   const translations = {
     EN: {
       uploadTitle: 'Upload Text Files',
-      dragDrop: 'Drag & drop text files here or click to browse (multiple files supported)',
-      onlyTxt: 'Only .txt files are supported',
+      dragDrop: 'Drag & drop text files or zip archives here or click to browse',
+      onlyTxt: 'Only .txt and .zip files are supported',
       selectedFiles: 'Selected Files',
       uploadPredict: 'Upload & Classify',
       uploading: 'Processing...',
@@ -32,10 +32,10 @@ const FileUploadAndPredict = ({ language = 'EN' }) => {
       downloadSuccess: 'Download started successfully!',
       downloadFailed: 'Download failed. Please try again.',
       processingFailed: 'Processing failed. Please try again.',
-      onlyTxtError: 'Only .txt files are allowed',
+      onlyTxtError: 'Only .txt and .zip files are allowed',
       selectFiles: 'Please select files to upload',
       maxFilesExceeded: `Maximum ${MAX_FILES} files allowed. Only the first ${MAX_FILES} files will be uploaded.`,
-      maxFilesInfo: `You can upload up to ${MAX_FILES} text files at once`,
+      maxFilesInfo: `You can upload .txt files or .zip archives (up to 500MB)`,
       categories: {
         0: 'Circulation',
         1: 'Circulation/Libration',
@@ -44,8 +44,8 @@ const FileUploadAndPredict = ({ language = 'EN' }) => {
     },
     RU: {
       uploadTitle: 'Загрузить текстовые файлы',
-      dragDrop: 'Перетащите текстовые файлы сюда или нажмите для выбора (поддержка нескольких файлов)',
-      onlyTxt: 'Поддерживаются только файлы .txt',
+      dragDrop: 'Перетащите текстовые файлы или zip-архивы сюда или нажмите для выбора',
+      onlyTxt: 'Поддерживаются только файлы .txt и .zip',
       selectedFiles: 'Выбранные файлы',
       uploadPredict: 'Загрузить и классифицировать',
       uploading: 'Обработка...',
@@ -57,10 +57,10 @@ const FileUploadAndPredict = ({ language = 'EN' }) => {
       downloadSuccess: 'Загрузка началась успешно!',
       downloadFailed: 'Загрузка не удалась. Пожалуйста, попробуйте снова.',
       processingFailed: 'Обработка не удалась. Пожалуйста, попробуйте снова.',
-      onlyTxtError: 'Разрешены только файлы .txt',
+      onlyTxtError: 'Разрешены только файлы .txt и .zip',
       selectFiles: 'Пожалуйста, выберите файлы для загрузки',
       maxFilesExceeded: `Максимум ${MAX_FILES} файлов разрешено. Будут загружены только первые ${MAX_FILES} файлов.`,
-      maxFilesInfo: `Вы можете загрузить до ${MAX_FILES} текстовых файлов за раз`,
+      maxFilesInfo: `Вы можете загрузить файлы .txt или .zip архивы (до 500MB)`,
       categories: {
         0: 'Циркуляция',
         1: 'Циркуляция/Либрация',
@@ -73,27 +73,22 @@ const FileUploadAndPredict = ({ language = 'EN' }) => {
 
   const handleFileSelect = (e) => {
     const files = Array.from(e.target.files);
-    const txtFiles = files.filter(file => file.name.endsWith('.txt'));
+    const validFiles = files.filter(file => 
+      file.name.endsWith('.txt') || file.name.endsWith('.zip')
+    );
     
-    if (txtFiles.length !== files.length) {
+    if (validFiles.length !== files.length) {
       setMessage({ type: 'error', text: t.onlyTxtError });
     }
 
-    // Check if exceeds max files limit
-    if (txtFiles.length > MAX_FILES) {
-      setMessage({ type: 'error', text: t.maxFilesExceeded });
-    }
-    
     // Add new files to existing ones instead of replacing
-    // Limit to MAX_FILES
-    const filesToAdd = txtFiles.slice(0, MAX_FILES - selectedFiles.length);
-    const updatedFiles = [...selectedFiles, ...filesToAdd];
+    const updatedFiles = [...selectedFiles, ...validFiles];
     
     // Handle duplicate filenames by adding trailing identifier
     const fileMap = new Map();
     const uniqueFiles = updatedFiles.map(file => {
-      let baseName = file.name.replace('.txt', '');
-      let extension = '.txt';
+      let baseName = file.name.replace(/\.(txt|zip)$/, '');
+      let extension = file.name.match(/\.(txt|zip)$/)?.[0] || '.txt';
       let newName = file.name;
       let counter = 1;
       
@@ -119,27 +114,22 @@ const FileUploadAndPredict = ({ language = 'EN' }) => {
   const handleDrop = (e) => {
     e.preventDefault();
     const files = Array.from(e.dataTransfer.files);
-    const txtFiles = files.filter(file => file.name.endsWith('.txt'));
+    const validFiles = files.filter(file => 
+      file.name.endsWith('.txt') || file.name.endsWith('.zip')
+    );
     
-    if (txtFiles.length !== files.length) {
+    if (validFiles.length !== files.length) {
       setMessage({ type: 'error', text: t.onlyTxtError });
     }
 
-    // Check if exceeds max files limit
-    if (txtFiles.length > MAX_FILES) {
-      setMessage({ type: 'error', text: t.maxFilesExceeded });
-    }
-    
     // Add new files to existing ones instead of replacing
-    // Limit to MAX_FILES
-    const filesToAdd = txtFiles.slice(0, MAX_FILES - selectedFiles.length);
-    const updatedFiles = [...selectedFiles, ...filesToAdd];
+    const updatedFiles = [...selectedFiles, ...validFiles];
     
     // Handle duplicate filenames by adding trailing identifier
     const fileMap = new Map();
     const uniqueFiles = updatedFiles.map(file => {
-      let baseName = file.name.replace('.txt', '');
-      let extension = '.txt';
+      let baseName = file.name.replace(/\.(txt|zip)$/, '');
+      let extension = file.name.match(/\.(txt|zip)$/)?.[0] || '.txt';
       let newName = file.name;
       let counter = 1;
       
@@ -270,7 +260,7 @@ const FileUploadAndPredict = ({ language = 'EN' }) => {
             ref={fileInputRef}
             type="file"
             multiple
-            accept=".txt"
+            accept=".txt,.zip"
             onChange={handleFileSelect}
             style={{ display: 'none' }}
           />

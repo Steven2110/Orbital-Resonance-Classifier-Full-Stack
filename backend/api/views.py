@@ -231,6 +231,10 @@ def upload_and_predict(request):
     Upload files and immediately return predictions
     POST /api/upload-and-predict/
     
+    Accepts:
+    - Individual .txt files
+    - .zip files containing .txt files
+    
     Returns predictions in format:
     {
         "predictions": [
@@ -244,8 +248,6 @@ def upload_and_predict(request):
             }
         ]
     }
-    
-    TODO: Replace the mock prediction logic with your actual ML model
     """
     files = request.FILES.getlist('files')
     
@@ -256,16 +258,55 @@ def upload_and_predict(request):
         )
     
     predictions = []
+    text_files_to_process = []
     
+    # Extract files from zip if uploaded
     for file in files:
-        # Validate file type
-        if not file.name.endswith('.txt'):
-            continue
-        
+        if file.name.endswith('.zip'):
+            print(f"Extracting zip file: {file.name}")
+            try:
+                with zipfile.ZipFile(file, 'r') as zip_ref:
+                    # Get list of .txt files in the zip
+                    txt_files = [f for f in zip_ref.namelist() if f.endswith('.txt') and not f.startswith('__MACOSX')]
+                    print(f"Found {len(txt_files)} text files in zip")
+                    
+                    for txt_filename in txt_files:
+                        # Extract file content
+                        file_content = zip_ref.read(txt_filename)
+                        # Create a temporary file-like object
+                        from django.core.files.base import ContentFile
+                        # Get just the filename without path
+                        base_filename = os.path.basename(txt_filename)
+                        text_files_to_process.append({
+                            'content': ContentFile(file_content, name=base_filename),
+                            'filename': base_filename
+                        })
+            except zipfile.BadZipFile:
+                print(f"Invalid zip file: {file.name}")
+                continue
+            except Exception as e:
+                print(f"Error extracting zip {file.name}: {e}")
+                continue
+        elif file.name.endswith('.txt'):
+            text_files_to_process.append({
+                'content': file,
+                'filename': file.name
+            })
+    
+    if not text_files_to_process:
+        return Response(
+            {'error': 'No valid text files found'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+    
+    print(f"Processing {len(text_files_to_process)} text files...")
+    
+    # Process each text file
+    for file_info in text_files_to_process:
         # Save file to database
         text_file = TextFile.objects.create(
-            file=file,
-            filename=file.name
+            file=file_info['content'],
+            filename=file_info['filename']
         )
         
         try:
@@ -278,7 +319,7 @@ def upload_and_predict(request):
             
             # Combine filename with predictions
             phi_values = {
-                'filename': file.name,
+                'filename': file_info['filename'],
                 **ml_predictions  # Merge ML predictions
             }
             
@@ -287,9 +328,9 @@ def upload_and_predict(request):
         except Exception as e:
             # If prediction fails for a file, include error
             error_msg = str(e)
-            print(f"Error processing {file.name}: {error_msg}")
+            print(f"Error processing {file_info['filename']}: {error_msg}")
             predictions.append({
-                'filename': file.name,
+                'filename': file_info['filename'],
                 'error': error_msg
             })
     
@@ -472,41 +513,6 @@ def download_results(request):
         
         # Add Excel file to zip
         zip_file.writestr('results.xlsx', excel_buffer.read())
-        
-        # Generate and add images (5 images per file, one for each Φ)
-        for pred in predictions:
-            filename = pred.get('filename', 'unknown')
-            
-            # Find the uploaded text file
-            try:
-                text_file = TextFile.objects.filter(filename=filename).first()
-                if not text_file or not text_file.file:
-                    print(f"Text file not found for {filename}")
-                    continue
-                
-                text_file_path = text_file.file.path
-                base_filename = filename.replace('.txt', '')
-                
-                # Generate 5 scatter plot images (one for each Φ column)
-                for phi_index in range(1, 6):
-                    try:
-                        # Generate scatter plot image
-                        img = generate_scatter_plot_image(text_file_path, phi_index)
-                        
-                        # Save image to buffer as JPEG
-                        img_buffer = io.BytesIO()
-                        img.save(img_buffer, format='JPEG', quality=95)
-                        img_buffer.seek(0)
-                        
-                        # Add image to zip in images folder
-                        image_filename = f'{base_filename}_Ф{phi_index}.jpg'
-                        zip_file.writestr(f'images/{image_filename}', img_buffer.read())
-                        
-                    except Exception as e:
-                        print(f"Error generating Φ{phi_index} image for {filename}: {e}")
-                
-            except Exception as e:
-                print(f"Error processing {filename}: {e}")
     
     # Prepare the zip file for download
     zip_buffer.seek(0)
